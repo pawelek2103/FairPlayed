@@ -1,0 +1,42 @@
+name: Build FairPlayed
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build.yml"
+      - "FairPlayed/**"
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project FairPlayed/FairPlayed.xcodeproj \
+            -scheme FairPlayed \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -sdk iphoneos \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Validate and package app
+        run: |
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/FairPlayed.app"
+          test -x "$APP/FairPlayed"
+          plutil -lint "$APP/Info.plist"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$GITHUB_WORKSPACE/out/FairPlayed-unsigned-app.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FairPlayed-unsigned-app
+          path: out/FairPlayed-unsigned-app.zip
+          if-no-files-found: error
